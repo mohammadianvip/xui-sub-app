@@ -1,0 +1,19 @@
+name: build-apk
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: set -o pipefail; gradle assembleDebug --no-daemon 2>&1 | tee build.log
+        working-directory: android
+      - if: failure()
+        run: |
+          echo '### Build errors' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^e: ' android/build.log | head -15 | sed 's#file:///home/runner/work/[^/]*/[^/]*/android/##' >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with: { name: app-apk, path: android/app/build/outputs/apk/debug/*.apk }
